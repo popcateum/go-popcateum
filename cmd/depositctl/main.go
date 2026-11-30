@@ -31,7 +31,7 @@ import (
 )
 
 // Fixed in the shipped binary. Tests can substitute an isolated chain genesis.
-var networkGenesis = params.MainnetGenesisHash
+var networkGenesis = params.PopcateumGenesisHash
 
 type plan struct {
 	TargetDeposit common.Address `json:"target_deposit_address,omitempty"`
@@ -349,7 +349,7 @@ func (n node) prepare(ctx context.Context, from common.Address, price *big.Int, 
 	if err = n.raw.CallContext(ctx, &block, "eth_getBlockByHash", head.Hash(), false); err != nil {
 		return nil, err
 	}
-	if block.TD == nil || head.Difficulty.Sign() == 0 || (*big.Int)(block.TD).Cmp(params.MainnetTerminalTotalDifficulty) >= 0 {
+	if block.TD == nil || head.Difficulty.Sign() == 0 || (*big.Int)(block.TD).Cmp(params.PopcateumChainConfig.TerminalTotalDifficulty) >= 0 {
 		return nil, errors.New("PoW preparation requires a head below the configured TTD; verify remains available after Merge")
 	}
 	if head.BaseFee != nil && price.Cmp(head.BaseFee) < 0 {
@@ -402,7 +402,7 @@ func (n node) prepare(ctx context.Context, from common.Address, price *big.Int, 
 	if balance.Cmp(cost) < 0 {
 		return nil, fmt.Errorf("deployer requires at least %s wei for maximum deployment fee", cost)
 	}
-	return &plan{Schema: "popcateum-deposit-plan-v1", ChainID: "1213", Genesis: networkGenesis, From: from, Nonce: nonce, Address: crypto.CreateAddress(from, nonce), TargetDeposit: target, CreationHash: crypto.Keccak256Hash(code), ObservedBlock: head.Number.Uint64(), ObservedHash: head.Hash(), ObservedTD: (*big.Int)(block.TD).String(), TTD: params.MainnetTerminalTotalDifficulty.String(), London: head.BaseFee != nil, GasEstimate: gas, GasLimit: limit, GasPrice: price.String(), MaxFee: cost.String(), MaxFeePOP: new(big.Rat).SetFrac(cost, big.NewInt(params.Ether)).FloatString(18), Value: "0"}, nil
+	return &plan{Schema: "popcateum-deposit-plan-v1", ChainID: "1213", Genesis: networkGenesis, From: from, Nonce: nonce, Address: crypto.CreateAddress(from, nonce), TargetDeposit: target, CreationHash: crypto.Keccak256Hash(code), ObservedBlock: head.Number.Uint64(), ObservedHash: head.Hash(), ObservedTD: (*big.Int)(block.TD).String(), TTD: params.PopcateumChainConfig.TerminalTotalDifficulty.String(), London: head.BaseFee != nil, GasEstimate: gas, GasLimit: limit, GasPrice: price.String(), MaxFee: cost.String(), MaxFeePOP: new(big.Rat).SetFrac(cost, big.NewInt(params.Ether)).FloatString(18), Value: "0"}, nil
 }
 
 func validatePlan(p plan) error {
@@ -415,7 +415,7 @@ func validatePlan(p plan) error {
 		return err
 	}
 	cost := new(big.Int).Mul(price, new(big.Int).SetUint64(p.GasLimit))
-	if p.Schema != "popcateum-deposit-plan-v1" || p.ChainID != "1213" || p.Genesis != networkGenesis || p.CreationHash != crypto.Keccak256Hash(code) || p.TTD != params.MainnetTerminalTotalDifficulty.String() || p.Value != "0" || p.From == (common.Address{}) || p.Address != crypto.CreateAddress(p.From, p.Nonce) || p.GasLimit == 0 || p.MaxFee != cost.String() || p.MaxFeePOP != new(big.Rat).SetFrac(cost, big.NewInt(params.Ether)).FloatString(18) {
+	if p.Schema != "popcateum-deposit-plan-v1" || p.ChainID != "1213" || p.Genesis != networkGenesis || p.CreationHash != crypto.Keccak256Hash(code) || p.TTD != params.PopcateumChainConfig.TerminalTotalDifficulty.String() || p.Value != "0" || p.From == (common.Address{}) || p.Address != crypto.CreateAddress(p.From, p.Nonce) || p.GasLimit == 0 || p.MaxFee != cost.String() || p.MaxFeePOP != new(big.Rat).SetFrac(cost, big.NewInt(params.Ether)).FloatString(18) {
 		return errors.New("invalid or incompatible plan; generate it using this binary")
 	}
 	return nil

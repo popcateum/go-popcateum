@@ -17,11 +17,10 @@
 package eth
 
 import (
-	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/popcateum/go-popcateum/eth/downloader"
+	"github.com/popcateum/go-popcateum/eth/ethconfig"
 	"github.com/popcateum/go-popcateum/eth/protocols/eth"
 	"github.com/popcateum/go-popcateum/eth/protocols/snap"
 	"github.com/popcateum/go-popcateum/p2p"
@@ -29,8 +28,7 @@ import (
 )
 
 // Tests that snap sync is disabled after a successful sync cycle.
-func TestSnapSyncDisabling66(t *testing.T) { testSnapSyncDisabling(t, eth.ETH66, snap.SNAP1) }
-func TestSnapSyncDisabling67(t *testing.T) { testSnapSyncDisabling(t, eth.ETH67, snap.SNAP1) }
+func TestSnapSyncDisabling69(t *testing.T) { testSnapSyncDisabling(t, eth.ETH69, snap.SNAP1) }
 
 // Tests that snap sync gets disabled as soon as a real block is successfully
 // imported into the blockchain.
@@ -38,17 +36,11 @@ func testSnapSyncDisabling(t *testing.T, ethVer uint, snapVer uint) {
 	t.Parallel()
 
 	// Create an empty handler and ensure it's in snap sync mode
-	empty := newTestHandler()
-	if atomic.LoadUint32(&empty.handler.snapSync) == 0 {
-		t.Fatalf("snap sync disabled on pristine blockchain")
-	}
+	empty := newTestHandler(ethconfig.SnapSync)
 	defer empty.close()
 
 	// Create a full handler and ensure snap sync ends up disabled
-	full := newTestHandlerWithBlocks(1024)
-	if atomic.LoadUint32(&full.handler.snapSync) == 1 {
-		t.Fatalf("snap sync not disabled on non-empty blockchain")
-	}
+	full := newTestHandlerWithBlocks(1024, ethconfig.SnapSync)
 	defer full.close()
 
 	// Sync up the two handlers via both `eth` and `snap`
@@ -58,8 +50,8 @@ func testSnapSyncDisabling(t *testing.T, ethVer uint, snapVer uint) {
 	defer emptyPipeEth.Close()
 	defer fullPipeEth.Close()
 
-	emptyPeerEth := eth.NewPeer(ethVer, p2p.NewPeer(enode.ID{1}, "", caps), emptyPipeEth, empty.txpool)
-	fullPeerEth := eth.NewPeer(ethVer, p2p.NewPeer(enode.ID{2}, "", caps), fullPipeEth, full.txpool)
+	emptyPeerEth := eth.NewPeer(ethVer, p2p.NewPeer(enode.ID{1}, "", caps), emptyPipeEth, empty.txpool, empty.blobpool, nil)
+	fullPeerEth := eth.NewPeer(ethVer, p2p.NewPeer(enode.ID{2}, "", caps), fullPipeEth, full.txpool, full.blobpool, nil)
 	defer emptyPeerEth.Close()
 	defer fullPeerEth.Close()
 
@@ -87,11 +79,23 @@ func testSnapSyncDisabling(t *testing.T, ethVer uint, snapVer uint) {
 	time.Sleep(250 * time.Millisecond)
 
 	// Check that snap sync was disabled
-	op := peerToSyncOp(downloader.SnapSync, empty.handler.peers.peerWithHighestTD())
-	if err := empty.handler.doSync(op); err != nil {
+	if err := empty.handler.downloader.BeaconSync(full.chain.CurrentBlock(), nil); err != nil {
 		t.Fatal("sync failed:", err)
 	}
-	if atomic.LoadUint32(&empty.handler.snapSync) == 1 {
-		t.Fatalf("snap sync not disabled after successful synchronisation")
+	// Snap sync and mode switching happen asynchronously, poll for completion.
+	timeout := time.NewTimer(15 * time.Second)
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer timeout.Stop()
+	defer tick.Stop()
+
+	for {
+		select {
+		case <-timeout.C:
+			t.Fatalf("snap sync not disabled after successful synchronisation")
+		case <-tick.C:
+			if empty.handler.synced.Load() && empty.handler.downloader.ConfigSyncMode() == ethconfig.FullSync {
+				return
+			}
+		}
 	}
 }

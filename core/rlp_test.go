@@ -25,9 +25,9 @@ import (
 	"github.com/popcateum/go-popcateum/consensus/ethash"
 	"github.com/popcateum/go-popcateum/core/types"
 	"github.com/popcateum/go-popcateum/crypto"
+	"github.com/popcateum/go-popcateum/crypto/keccak"
 	"github.com/popcateum/go-popcateum/params"
 	"github.com/popcateum/go-popcateum/rlp"
-	"golang.org/x/crypto/sha3"
 )
 
 func getBlock(transactions int, uncles int, dataSize int) *types.Block {
@@ -41,7 +41,7 @@ func getBlock(transactions int, uncles int, dataSize int) *types.Block {
 		funds   = big.NewInt(1_000_000_000_000_000_000)
 		gspec   = &Genesis{
 			Config: params.TestChainConfig,
-			Alloc:  GenesisAlloc{address: {Balance: funds}},
+			Alloc:  types.GenesisAlloc{address: {Balance: funds}},
 		}
 	)
 	// We need to generate as many blocks +1 as uncles
@@ -147,10 +147,9 @@ func BenchmarkHashing(b *testing.B) {
 		blockRlp, _ = rlp.EncodeToBytes(block)
 	}
 	var got common.Hash
-	var hasher = sha3.NewLegacyKeccak256()
+	var hasher = keccak.NewLegacyKeccak256()
 	b.Run("iteratorhashing", func(b *testing.B) {
-		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			var hash common.Hash
 			it, err := rlp.NewListIterator(bodyRlp)
 			if err != nil {
@@ -172,8 +171,7 @@ func BenchmarkHashing(b *testing.B) {
 	})
 	var exp common.Hash
 	b.Run("fullbodyhashing", func(b *testing.B) {
-		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			var body types.Body
 			rlp.DecodeBytes(bodyRlp, &body)
 			for _, tx := range body.Transactions {
@@ -182,8 +180,7 @@ func BenchmarkHashing(b *testing.B) {
 		}
 	})
 	b.Run("fullblockhashing", func(b *testing.B) {
-		b.ResetTimer()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			var block types.Block
 			rlp.DecodeBytes(blockRlp, &block)
 			for _, tx := range block.Transactions() {

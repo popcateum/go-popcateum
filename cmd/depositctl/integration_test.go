@@ -26,13 +26,13 @@ import (
 func TestPoWDeploymentIntegration(t *testing.T) {
 	binary := os.Getenv("GPOP_BINARY")
 	if binary == "" {
-		t.Skip("set GPOP_BINARY to the built gpop for isolated RPC integration")
+		t.Skip("set GPOP_BINARY to a mining-capable Maine Coon gpop for isolated PoW integration")
 	}
 	binary, err := filepath.Abs(binary)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir, err := os.MkdirTemp("/tmp", "pop-deposit-")
+	dir, err := os.MkdirTemp("/tmp", "pop-deposit-") //nolint:usetesting // Keep the Unix-domain IPC socket path within the macOS length limit.
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestPoWDeploymentIntegration(t *testing.T) {
 	if err = os.WriteFile(password, []byte("public-test-password\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	config := *params.MainnetChainConfig
+	config := *params.PopcateumChainConfig
 	config.PopSongBlock, config.PopcornBlock, config.LondonBlock = big.NewInt(0), big.NewInt(0), big.NewInt(0)
 	genesis := &core.Genesis{Config: &config, GasLimit: 15000000, Difficulty: big.NewInt(131072), BaseFee: big.NewInt(params.InitialBaseFee), Alloc: core.GenesisAlloc{from: {Balance: new(big.Int).Mul(big.NewInt(100), big.NewInt(params.Ether))}}}
 	genesisPath := filepath.Join(dir, "genesis.json")
@@ -131,10 +131,10 @@ func TestPoWDeploymentIntegration(t *testing.T) {
 	if err != nil || nonce != 0 {
 		t.Fatal("plan sent a transaction", err)
 	}
-	oldTTD := params.MainnetTerminalTotalDifficulty
-	params.MainnetTerminalTotalDifficulty = big.NewInt(0)
+	oldTTD := params.PopcateumChainConfig.TerminalTotalDifficulty
+	params.PopcateumChainConfig.TerminalTotalDifficulty = big.NewInt(0)
 	blocked := invoke("plan", "--from", from.Hex(), "--out", out("past-ttd"))
-	params.MainnetTerminalTotalDifficulty = oldTTD
+	params.PopcateumChainConfig.TerminalTotalDifficulty = oldTTD
 	if blocked == nil || !strings.Contains(blocked.Error(), "below the configured TTD") {
 		t.Fatalf("TTD guard: %v", blocked)
 	}

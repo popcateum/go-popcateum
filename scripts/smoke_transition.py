@@ -5,13 +5,14 @@ Uses a PUBLIC TEST KEY, a temporary datadir, no peers and no public RPC listener
 Never point this at an existing datadir. This does not rehearse real beacon consensus.
 """
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-BIN = ROOT / "build/bin/gpop"
+BIN = Path(os.environ.get("GPOP_BINARY", ROOT / "build/bin/gpop")).resolve()
 
 
 def run(args, timeout=90):
@@ -20,6 +21,9 @@ def run(args, timeout=90):
         raise RuntimeError(result.stdout + result.stderr)
     return result.stdout
 
+
+if "1.11.6-popcateum" not in run(["version"]):
+    raise SystemExit("This PoW rehearsal uses Maine Coon. Set GPOP_BINARY to the transition client.")
 
 with tempfile.TemporaryDirectory(prefix="gpop-transition-smoke-") as directory:
     temp = Path(directory)

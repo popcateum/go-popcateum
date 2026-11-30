@@ -7,6 +7,9 @@ import (
 	"math/big"
 	"testing"
 
+	"github.com/holiman/uint256"
+	"github.com/popcateum/go-popcateum/core/tracing"
+
 	"github.com/popcateum/go-popcateum/common"
 	"github.com/popcateum/go-popcateum/contracts/batch"
 	"github.com/popcateum/go-popcateum/contracts/deposit"
@@ -71,7 +74,7 @@ func TestBatchAtomicityAndRuntime(t *testing.T) {
 			if _, _, _, err = runtime.Create(wrong, cfg); err == nil {
 				t.Fatal("accepted wrong target")
 			}
-			cfg.State.SetBalance(cfg.Origin, new(big.Int).Mul(big.NewInt(1000), big.NewInt(params.Ether)))
+			cfg.State.SetBalance(cfg.Origin, uint256.MustFromBig(new(big.Int).Mul(big.NewInt(1000), big.NewInt(params.Ether))), tracing.BalanceChangeUnspecified)
 			a, err := batch.ABI()
 			if err != nil {
 				t.Fatal(err)
@@ -112,7 +115,7 @@ func TestBatchAtomicityAndRuntime(t *testing.T) {
 			if err = call([]depositData{sample(1), sample(2)}, 64); err != nil {
 				t.Fatal("valid batch after revert", err)
 			}
-			if count() != 2 || cfg.State.GetBalance(target).Cmp(new(big.Int).Mul(big.NewInt(64), big.NewInt(params.Ether))) != 0 || cfg.State.GetBalance(address).Sign() != 0 || len(cfg.State.Logs()) != 3 {
+			if count() != 2 || cfg.State.GetBalance(target).ToBig().Cmp(new(big.Int).Mul(big.NewInt(64), big.NewInt(params.Ether))) != 0 || cfg.State.GetBalance(address).Sign() != 0 || len(cfg.State.Logs()) != 3 {
 				t.Fatal("incorrect forwarding/events/balances")
 			}
 			if call([]depositData{sample(3), sample(1)}, 64) == nil || count() != 2 {

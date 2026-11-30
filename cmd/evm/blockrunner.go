@@ -17,11 +17,17 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"regexp"
+	"slices"
 
+	"github.com/popcateum/go-popcateum/common"
+	"github.com/popcateum/go-popcateum/core"
+	"github.com/popcateum/go-popcateum/core/rawdb"
 	"github.com/popcateum/go-popcateum/log"
 	"github.com/popcateum/go-popcateum/tests"
 	"github.com/urfave/cli/v2"
@@ -30,32 +36,114 @@ import (
 var blockTestCommand = &cli.Command{
 	Action:    blockTestCmd,
 	Name:      "blocktest",
-	Usage:     "executes the given blockchain tests",
-	ArgsUsage: "<file>",
+	Usage:     "Executes the given blockchain tests. Filenames can be fed via standard input (batch mode) or as an argument (one-off execution).",
+	ArgsUsage: "<path>",
+	Flags: slices.Concat([]cli.Flag{
+		DumpFlag,
+		HumanReadableFlag,
+		RunFlag,
+		WitnessCrossCheckFlag,
+		FuzzFlag,
+	}, traceFlags),
 }
 
 func blockTestCmd(ctx *cli.Context) error {
-	if len(ctx.Args().First()) == 0 {
-		return errors.New("path-to-test argument required")
-	}
-	// Configure the go-ethereum logger
-	glogger := log.NewGlogHandler(log.StreamHandler(os.Stderr, log.TerminalFormat(false)))
-	glogger.Verbosity(log.Lvl(ctx.Int(VerbosityFlag.Name)))
-	log.Root().SetHandler(glogger)
+	path := ctx.Args().First()
 
-	// Load the test content from the input file
-	src, err := os.ReadFile(ctx.Args().First())
-	if err != nil {
-		return err
+	// If path is provided, run the tests at that path.
+	if len(path) != 0 {
+		var (
+			collected = collectFiles(path)
+			results   []testResult
+		)
+		for _, fname := range collected {
+			r, err := runBlockTest(ctx, fname)
+			if err != nil {
+				return err
+			}
+			results = append(results, r...)
+		}
+		report(ctx, results)
+		return nil
 	}
-	var tests map[string]tests.BlockTest
-	if err = json.Unmarshal(src, &tests); err != nil {
-		return err
-	}
-	for i, test := range tests {
-		if err := test.Run(false); err != nil {
-			return fmt.Errorf("test %v: %w", i, err)
+	// Otherwise, read filenames from stdin and execute back-to-back.
+	scanner := bufio.NewScanner(os.Stdin)
+	for scanner.Scan() {
+		fname := scanner.Text()
+		if len(fname) == 0 {
+			return nil
+		}
+		results, err := runBlockTest(ctx, fname)
+		if err != nil {
+			return err
+		}
+		// During fuzzing, we report the result after every block
+		if !ctx.Bool(FuzzFlag.Name) {
+			report(ctx, results)
 		}
 	}
 	return nil
+}
+
+func runBlockTest(ctx *cli.Context, fname string) ([]testResult, error) {
+	src, err := os.ReadFile(fname)
+	if err != nil {
+		return nil, err
+	}
+	var tests map[string]*tests.BlockTest
+	if err = json.Unmarshal(src, &tests); err != nil {
+		return nil, err
+	}
+	re, err := regexp.Compile(ctx.String(RunFlag.Name))
+	if err != nil {
+		return nil, fmt.Errorf("invalid regex -%s: %v", RunFlag.Name, err)
+	}
+	tracer := tracerFromFlags(ctx)
+
+	// Suppress INFO logs during fuzzing
+	if ctx.Bool(FuzzFlag.Name) {
+		log.SetDefault(log.NewLogger(log.DiscardHandler()))
+	}
+
+	// Pull out keys to sort and ensure tests are run in order.
+	keys := slices.Sorted(maps.Keys(tests))
+
+	// Run all the tests.
+	var results []testResult
+	for _, name := range keys {
+		if !re.MatchString(name) {
+			continue
+		}
+		test := tests[name]
+		result := &testResult{Name: name, Pass: true}
+		var finalRoot *common.Hash
+		if err := test.Run(false, rawdb.PathScheme, ctx.Bool(WitnessCrossCheckFlag.Name), tracer, func(res error, chain *core.BlockChain) {
+			if ctx.Bool(DumpFlag.Name) {
+				if s, _ := chain.State(); s != nil {
+					result.State = dump(s)
+				}
+			}
+			// Capture final state root for end marker
+			if chain != nil {
+				root := chain.CurrentBlock().Root
+				finalRoot = &root
+			}
+		}); err != nil {
+			result.Pass, result.Error = false, err.Error()
+		}
+
+		// Always assign fork (regardless of pass/fail or tracer)
+		result.Fork = test.Network()
+		// Assign root if test succeeded
+		if result.Pass && finalRoot != nil {
+			result.Root = finalRoot
+		}
+
+		// When fuzzing, write results after every block
+		if ctx.Bool(FuzzFlag.Name) {
+			report(ctx, []testResult{*result})
+		}
+		results = append(results, *result)
+	}
+	return results, nil
 }

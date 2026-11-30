@@ -17,9 +17,11 @@
 package types
 
 import (
-	"math/big"
+	"bytes"
 
+	"github.com/holiman/uint256"
 	"github.com/popcateum/go-popcateum/common"
+	"github.com/popcateum/go-popcateum/rlp"
 )
 
 //go:generate go run ../../rlp/rlpgen -type StateAccount -out gen_account_rlp.go
@@ -28,7 +30,107 @@ import (
 // These objects are stored in the main account trie.
 type StateAccount struct {
 	Nonce    uint64
-	Balance  *big.Int
+	Balance  *uint256.Int
 	Root     common.Hash // merkle root of the storage trie
 	CodeHash []byte
+}
+
+// NewEmptyStateAccount constructs an empty state account.
+func NewEmptyStateAccount() *StateAccount {
+	return &StateAccount{
+		Balance:  new(uint256.Int),
+		Root:     EmptyRootHash,
+		CodeHash: EmptyCodeHash.Bytes(),
+	}
+}
+
+// Copy returns a deep-copied state account object.
+func (acct *StateAccount) Copy() *StateAccount {
+	var balance *uint256.Int
+	if acct.Balance != nil {
+		balance = new(uint256.Int).Set(acct.Balance)
+	}
+	return &StateAccount{
+		Nonce:    acct.Nonce,
+		Balance:  balance,
+		Root:     acct.Root,
+		CodeHash: common.CopyBytes(acct.CodeHash),
+	}
+}
+
+// SlimAccount is a modified version of an Account, where the root is replaced
+// with a byte slice. This format can be used to represent full-consensus format
+// or slim format which replaces the empty root and code hash as nil byte slice.
+type SlimAccount struct {
+	Nonce    uint64
+	Balance  *uint256.Int
+	Root     []byte // Nil if root equals to types.EmptyRootHash
+	CodeHash []byte // Nil if hash equals to types.EmptyCodeHash
+}
+
+// SlimAccountRLP encodes the state account in 'slim RLP' format.
+func SlimAccountRLP(account StateAccount) []byte {
+	buf := rlp.NewEncoderBuffer(nil)
+	defer buf.Flush()
+
+	return SlimAccountRLPInto(&buf, account)
+}
+
+// SlimAccountRLPInto encodes the state account in 'slim RLP' format into the
+// given buffer, returning the encoded bytes.
+func SlimAccountRLPInto(w *rlp.EncoderBuffer, account StateAccount) []byte {
+	w.Reset(nil)
+
+	list := w.List()
+	w.WriteUint64(account.Nonce)
+	if account.Balance != nil {
+		w.WriteUint256(account.Balance)
+	} else {
+		w.WriteUint64(0)
+	}
+	if account.Root != EmptyRootHash {
+		w.WriteBytes(account.Root[:])
+	} else {
+		w.WriteBytes(nil)
+	}
+	if !bytes.Equal(account.CodeHash, EmptyCodeHash[:]) {
+		w.WriteBytes(account.CodeHash)
+	} else {
+		w.WriteBytes(nil)
+	}
+	w.ListEnd(list)
+	return w.ToBytes()
+}
+
+// FullAccount decodes the data on the 'slim RLP' format and returns
+// the consensus format account.
+func FullAccount(data []byte) (*StateAccount, error) {
+	var slim SlimAccount
+	if err := rlp.DecodeBytes(data, &slim); err != nil {
+		return nil, err
+	}
+	var account StateAccount
+	account.Nonce, account.Balance = slim.Nonce, slim.Balance
+
+	// Interpret the storage root and code hash in slim format.
+	if len(slim.Root) == 0 {
+		account.Root = EmptyRootHash
+	} else {
+		account.Root = common.BytesToHash(slim.Root)
+	}
+	if len(slim.CodeHash) == 0 {
+		account.CodeHash = EmptyCodeHash[:]
+	} else {
+		account.CodeHash = slim.CodeHash
+	}
+	return &account, nil
+}
+
+// FullAccountRLP converts data on the 'slim RLP' format into the full RLP-format.
+func FullAccountRLP(data []byte) ([]byte, error) {
+	account, err := FullAccount(data)
+	if err != nil {
+		return nil, err
+	}
+	return rlp.EncodeToBytes(account)
 }

@@ -7,6 +7,9 @@ import (
 	"math/big"
 	"testing"
 
+	"github.com/holiman/uint256"
+	"github.com/popcateum/go-popcateum/core/tracing"
+
 	"github.com/popcateum/go-popcateum/common"
 	"github.com/popcateum/go-popcateum/contracts/deposit"
 	"github.com/popcateum/go-popcateum/core/vm/runtime"
@@ -40,7 +43,7 @@ func TestDepositBerlinAndLondon(t *testing.T) {
 			if !bytes.Equal(code, deposit.RuntimeCode()) || crypto.Keccak256Hash(code) != common.HexToHash("0x6c029a231254fadb724d63be769f75eedd66362df034a3e663252b49d062a666") {
 				t.Fatal("runtime mismatch")
 			}
-			cfg.State.SetBalance(cfg.Origin, new(big.Int).Mul(big.NewInt(1000), big.NewInt(params.Ether)))
+			cfg.State.SetBalance(cfg.Origin, uint256.MustFromBig(new(big.Int).Mul(big.NewInt(1000), big.NewInt(params.Ether))), tracing.BalanceChangeUnspecified)
 			query := func(method string) interface{} {
 				t.Helper()
 				cfg.Value = new(big.Int)
@@ -121,7 +124,7 @@ func TestDepositBerlinAndLondon(t *testing.T) {
 				if _, _, err = runtime.Call(address, input, cfg); err == nil {
 					t.Fatalf("accepted %s", tc.name)
 				}
-				if cfg.State.GetBalance(address).Cmp(wantedBalance) != 0 || len(cfg.State.Logs()) != 2 || common.Hash(query("get_deposit_root").([32]byte)) != listRoot(leaves) {
+				if cfg.State.GetBalance(address).ToBig().Cmp(wantedBalance) != 0 || len(cfg.State.Logs()) != 2 || common.Hash(query("get_deposit_root").([32]byte)) != listRoot(leaves) {
 					t.Fatalf("revert did not preserve state: %s", tc.name)
 				}
 			}

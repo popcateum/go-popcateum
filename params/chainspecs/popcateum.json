@@ -1,0 +1,36 @@
+{
+  "chainId": 1213,
+  "homesteadBlock": 0,
+  "eip150Block": 0,
+  "eip155Block": 0,
+  "eip158Block": 0,
+  "byzantiumBlock": 0,
+  "constantinopleBlock": 0,
+  "petersburgBlock": 0,
+  "istanbulBlock": 0,
+  "muirGlacierBlock": 0,
+  "berlinBlock": 0,
+  "popsongBlock": 85000,
+  "popcornBlock": 4000000,
+  "popstarBlock": 8905000,
+  "londonBlock": 8905000,
+  "terminalTotalDifficulty": 7288759620794051,
+  "shanghaiTime": 1796230338,
+  "cancunTime": 1796232258,
+  "pragueTime": 1796234178,
+  "osakaTime": 1796236098,
+  "depositContractAddress": "0x909ca70000000000000000000000000000000001",
+  "blobSchedule": {
+    "cancun": {
+      "target": 3,
+      "max": 6,
+      "baseFeeUpdateFraction": 3338477
+    },
+    "prague": {
+      "target": 6,
+      "max": 9,
+      "baseFeeUpdateFraction": 5007716
+    }
+  },
+  "ethash": {}
+}

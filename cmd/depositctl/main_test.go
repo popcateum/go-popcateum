@@ -14,7 +14,7 @@ import (
 
 func TestPlanTampering(t *testing.T) {
 	from := common.Address{1}
-	original := plan{Schema: "popcateum-deposit-plan-v1", ChainID: "1213", Genesis: params.MainnetGenesisHash, From: from, Nonce: 1, Address: crypto.CreateAddress(from, 1), CreationHash: deposit.CreationHash(), TTD: params.MainnetTerminalTotalDifficulty.String(), GasLimit: 3000000, GasPrice: "2000000000", MaxFee: new(big.Int).Mul(big.NewInt(3000000), big.NewInt(2000000000)).String(), Value: "0", MaxFeePOP: "0.006000000000000000"}
+	original := plan{Schema: "popcateum-deposit-plan-v1", ChainID: "1213", Genesis: params.PopcateumGenesisHash, From: from, Nonce: 1, Address: crypto.CreateAddress(from, 1), CreationHash: deposit.CreationHash(), TTD: params.PopcateumChainConfig.TerminalTotalDifficulty.String(), GasLimit: 3000000, GasPrice: "2000000000", MaxFee: new(big.Int).Mul(big.NewInt(3000000), big.NewInt(2000000000)).String(), Value: "0", MaxFeePOP: "0.006000000000000000"}
 	if err := validatePlan(original); err != nil {
 		t.Fatal(err)
 	}

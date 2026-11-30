@@ -14,6 +14,7 @@ import (
 	"github.com/popcateum/go-popcateum/core/vm"
 	"github.com/popcateum/go-popcateum/crypto"
 	"github.com/popcateum/go-popcateum/params"
+	"github.com/popcateum/go-popcateum/triedb"
 )
 
 // Include a batch deposit in the very first Popstar block, import it on a
@@ -24,14 +25,14 @@ func TestPopstarActivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	sender := crypto.PubkeyToAddress(key.PublicKey)
-	cfg := *params.MainnetChainConfig
+	cfg := *params.PopcateumChainConfig
 	cfg.LondonBlock, cfg.PopstarBlock = big.NewInt(2), big.NewInt(2)
 	cfg.PopSongBlock, cfg.PopcornBlock = big.NewInt(0), big.NewInt(0)
-	spec := &Genesis{Config: &cfg, GasLimit: 10_000_000, Alloc: GenesisAlloc{
+	spec := &Genesis{Config: &cfg, GasLimit: 10_000_000, Alloc: types.GenesisAlloc{
 		sender: {Balance: new(big.Int).Mul(big.NewInt(100), big.NewInt(params.Ether))},
 	}}
 	producer := rawdb.NewMemoryDatabase()
-	genesis := spec.MustCommit(producer)
+	genesis := spec.MustCommit(producer, triedb.NewDatabase(producer, triedb.HashDefaults))
 	blocks, receipts := GenerateChain(&cfg, genesis, ethash.NewFaker(), producer, 3, func(i int, b *BlockGen) {
 		if i != 1 {
 			return
@@ -47,8 +48,8 @@ func TestPopstarActivation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		evm := vm.NewEVM(NewEVMBlockContext(b.header, nil, &sender), vm.TxContext{}, b.statedb.Copy(), &cfg, vm.Config{})
-		root, _, err := evm.StaticCall(vm.AccountRef(sender), popstarDeposit, input, 300000)
+		evm := vm.NewEVM(NewEVMBlockContext(b.header, nil, &sender), b.statedb.Copy(), &cfg, vm.Config{})
+		root, _, err := evm.StaticCall(sender, popstarDeposit, input, vm.NewGasBudget(300000, 0))
 		if err != nil || common.BytesToHash(root) != deposit.EmptyRoot() {
 			t.Fatalf("empty root %x: %v", root, err)
 		}
@@ -75,7 +76,7 @@ func TestPopstarActivation(t *testing.T) {
 		}
 		b.AddTx(signed)
 	})
-	chain, err := NewBlockChain(rawdb.NewMemoryDatabase(), nil, spec, nil, ethash.NewFaker(), vm.Config{}, nil, nil)
+	chain, err := NewBlockChain(rawdb.NewMemoryDatabase(), spec, ethash.NewFaker(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestPopstarActivation(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, b := range blocks {
-		db, err := chain.StateAt(b.Root())
+		db, err := chain.StateAt(b.Root(), b.Number(), b.Time())
 		if err != nil {
 			t.Fatal(err)
 		}

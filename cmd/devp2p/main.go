@@ -18,11 +18,16 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 
+	"github.com/popcateum/go-popcateum/cmd/utils"
 	"github.com/popcateum/go-popcateum/internal/debug"
 	"github.com/popcateum/go-popcateum/internal/flags"
+	"github.com/popcateum/go-popcateum/log"
+	"github.com/popcateum/go-popcateum/metrics"
 	"github.com/popcateum/go-popcateum/p2p/enode"
+	"github.com/popcateum/go-popcateum/rpc"
 	"github.com/urfave/cli/v2"
 )
 
@@ -30,9 +35,16 @@ var app = flags.NewApp("go-ethereum devp2p tool")
 
 func init() {
 	app.Flags = append(app.Flags, debug.Flags...)
+	app.Flags = append(app.Flags, utils.MetricsFlags...)
 	app.Before = func(ctx *cli.Context) error {
 		flags.MigrateGlobalFlags(ctx)
-		return debug.Setup(ctx)
+		if err := debug.Setup(ctx); err != nil {
+			return err
+		}
+		cfg := metrics.DefaultConfig
+		utils.SetMetricsConfig(ctx, &cfg)
+		utils.SetupMetrics(&cfg)
+		return nil
 	}
 	app.After = func(ctx *cli.Context) error {
 		debug.Exit()
@@ -49,6 +61,7 @@ func init() {
 		keyCommand,
 		discv4Command,
 		discv5Command,
+		discoveryCommand,
 		dnsCommand,
 		nodesetCommand,
 		rlpxCommand,
@@ -66,9 +79,15 @@ func commandHasFlag(ctx *cli.Context, flag cli.Flag) bool {
 	for _, name := range names {
 		set[name] = struct{}{}
 	}
-	for _, fn := range ctx.FlagNames() {
-		if _, ok := set[fn]; ok {
-			return true
+	for _, ctx := range ctx.Lineage() {
+		if ctx.Command != nil {
+			for _, f := range ctx.Command.Flags {
+				for _, name := range f.Names() {
+					if _, ok := set[name]; ok {
+						return true
+					}
+				}
+			}
 		}
 	}
 	return false
@@ -84,6 +103,25 @@ func getNodeArg(ctx *cli.Context) *enode.Node {
 		exit(err)
 	}
 	return n
+}
+
+// maxLookupResults bounds the result-set allocation for a caller-controlled lookupRandom count.
+const maxLookupResults = 256
+
+// runRPCServer serves the given RPC APIs on httpAddr; if httpAddr is empty, it blocks forever without serving.
+func runRPCServer(httpAddr string, apis map[string]any) error {
+	if httpAddr == "" {
+		select {}
+	}
+	srv := rpc.NewServer()
+	for name, api := range apis {
+		if err := srv.RegisterName(name, api); err != nil {
+			return err
+		}
+	}
+	log.Info("Starting RPC API server", "addr", httpAddr)
+	httpsrv := http.Server{Addr: httpAddr, Handler: srv}
+	return httpsrv.ListenAndServe()
 }
 
 func exit(err interface{}) {

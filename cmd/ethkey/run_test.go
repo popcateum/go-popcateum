@@ -21,8 +21,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/docker/docker/pkg/reexec"
 	"github.com/popcateum/go-popcateum/internal/cmdtest"
+	"github.com/popcateum/go-popcateum/internal/reexec"
 )
 
 type testEthkey struct {
