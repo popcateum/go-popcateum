@@ -18,6 +18,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"os"
 	"slices"
@@ -44,6 +45,9 @@ import (
 const (
 	clientIdentifier = "gpop" // Client identifier to advertise over the network
 )
+
+//go:embed banner.txt
+var startupBanner string
 
 var (
 	// flags that configure the node
@@ -303,6 +307,7 @@ func geth(ctx *cli.Context) error {
 	defer stack.Close()
 
 	startNode(ctx, stack, false)
+	fmt.Fprint(ctx.App.Writer, startupBanner)
 	stack.Wait()
 	return nil
 }
