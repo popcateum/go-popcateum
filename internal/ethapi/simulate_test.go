@@ -24,6 +24,7 @@ import (
 	"github.com/popcateum/go-popcateum/common/hexutil"
 	"github.com/popcateum/go-popcateum/core/types"
 	"github.com/popcateum/go-popcateum/internal/ethapi/override"
+	"github.com/popcateum/go-popcateum/params"
 )
 
 func TestSimulateSanitizeBlockOrder(t *testing.T) {
@@ -82,8 +83,9 @@ func TestSimulateSanitizeBlockOrder(t *testing.T) {
 		},
 	} {
 		sim := &simulator{
-			base:   &types.Header{Number: big.NewInt(int64(tc.baseNumber)), Time: tc.baseTimestamp},
-			budget: newGasBudget(0),
+			base:        &types.Header{Number: big.NewInt(int64(tc.baseNumber)), Time: tc.baseTimestamp},
+			chainConfig: params.MainnetChainConfig,
+			budget:      newGasBudget(0),
 		}
 		res, err := sim.sanitizeChain(tc.blocks)
 		if err != nil {
@@ -116,6 +118,40 @@ func TestSimulateSanitizeBlockOrder(t *testing.T) {
 			if have != tc.expected[bi].number {
 				t.Errorf("testcase %d: block number mismatch. Want %d, have %d", i, tc.expected[bi].number, have)
 			}
+		}
+	}
+}
+
+func TestSimulatePopcateumShanghaiTimestamps(t *testing.T) {
+	config := params.PopcateumChainConfig
+	forkTime := *config.ShanghaiTime
+	const height = 9_000_001
+	sim := simulator{
+		base:        &types.Header{Number: big.NewInt(height), Time: forkTime - 12, Difficulty: new(big.Int)},
+		chainConfig: config,
+	}
+	blocks, err := sim.sanitizeChain([]simBlock{
+		{BlockOverrides: &override.BlockOverrides{Number: newInt(height + 2)}},
+		{BlockOverrides: &override.BlockOverrides{Time: newUint64(forkTime + 30)}},
+		{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers, err := sim.makeHeaders(blocks)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []uint64{forkTime - 6, forkTime, forkTime + 30, forkTime + 36}
+	if len(headers) != len(want) {
+		t.Fatalf("got %d headers, want %d", len(headers), len(want))
+	}
+	for i, header := range headers {
+		if header.Time != want[i] {
+			t.Errorf("block %d: timestamp %d, want %d", header.Number, header.Time, want[i])
+		}
+		if (header.WithdrawalsHash != nil) != (want[i] >= forkTime) {
+			t.Errorf("block %d: incorrect Shanghai activation", header.Number)
 		}
 	}
 }

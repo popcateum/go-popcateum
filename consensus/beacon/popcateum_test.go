@@ -27,6 +27,31 @@ func (c transitionChain) GetHeader(h common.Hash, n uint64) *types.Header {
 	return nil
 }
 
+func TestPopcateumPrepareAtMerge(t *testing.T) {
+	engine := New(ethash.NewFaker())
+	for _, tc := range []struct {
+		number uint64
+		want   int64
+	}{
+		{8_999_999, params.PopstarPoWDifficulty},
+		{9_000_000, 0},
+		{9_003_722, 0},
+	} {
+		parent := &types.Header{Number: new(big.Int).SetUint64(tc.number - 1)}
+		chain := transitionChain{parent: parent}
+		header := &types.Header{ParentHash: parent.Hash(), Number: new(big.Int).SetUint64(tc.number), Time: 1_796_218_752}
+		if err := engine.Prepare(chain, header); err != nil {
+			t.Fatal(err)
+		}
+		if header.Difficulty.Cmp(big.NewInt(tc.want)) != 0 {
+			t.Errorf("block %d: prepared difficulty %v, want %d", tc.number, header.Difficulty, tc.want)
+		}
+		if diff := engine.CalcDifficulty(chain, header.Time, parent); diff.Cmp(big.NewInt(tc.want)) != 0 {
+			t.Errorf("block %d: calculated difficulty %v, want %d", tc.number, diff, tc.want)
+		}
+	}
+}
+
 func TestPopcateumTTDTransition(t *testing.T) {
 	parent := &types.Header{Number: big.NewInt(8_999_999), Time: 100, Difficulty: big.NewInt(params.PopstarPoWDifficulty), GasLimit: 30000000, BaseFee: big.NewInt(params.InitialBaseFee), UncleHash: types.EmptyUncleHash}
 	chain := transitionChain{parent: parent}

@@ -694,6 +694,10 @@ func (c *ChainConfig) IsTerminalPoWBlock(parentTotalDiff *big.Int, totalDiff *bi
 // Here we check the MergeNetsplitBlock to allow configuring networks with a PoW or
 // PoA chain for unit testing purposes.
 func (c *ChainConfig) IsPostMerge(blockNum uint64, timestamp uint64) bool {
+	// Popcateum reached its fixed terminal difficulty before Shanghai, without a netsplit block.
+	if c.HasPopcateumMainnetTransition() {
+		return blockNum >= PopcateumFirstPoSHeight
+	}
 	mergedAtGenesis := c.TerminalTotalDifficulty != nil && c.TerminalTotalDifficulty.Sign() == 0
 	return mergedAtGenesis ||
 		c.MergeNetsplitBlock != nil && blockNum >= c.MergeNetsplitBlock.Uint64() ||

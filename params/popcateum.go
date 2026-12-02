@@ -13,6 +13,7 @@ var (
 )
 
 const (
+	PopcateumSecondsPerSlot        = 6
 	PopstarPoWDifficulty           = 941264
 	PopcateumFirstPoSHeight        = 9000000
 	PopcateumPrePopstarTD   uint64 = 7288670200714051

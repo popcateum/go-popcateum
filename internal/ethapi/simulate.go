@@ -56,9 +56,6 @@ const (
 	// maxSimulateTotalCalls is the maximum total number of calls allowed
 	// across all simulated blocks in a single request.
 	maxSimulateTotalCalls = 10000
-
-	// timestampIncrement is the default increment between block timestamps.
-	timestampIncrement = 12
 )
 
 // simBlock is a batch of calls to be simulated sequentially.
@@ -569,11 +566,15 @@ func (sim *simulator) activePrecompiles(base *types.Header) vm.PrecompiledContra
 // Note: It modifies the block's override object.
 func (sim *simulator) sanitizeChain(blocks []simBlock) ([]simBlock, error) {
 	var (
-		res           = make([]simBlock, 0, len(blocks))
-		base          = sim.base
-		prevNumber    = base.Number
-		prevTimestamp = base.Time
+		res                = make([]simBlock, 0, len(blocks))
+		base               = sim.base
+		prevNumber         = base.Number
+		prevTimestamp      = base.Time
+		timestampIncrement = uint64(12)
 	)
+	if sim.chainConfig.HasPopcateumMainnetTransition() {
+		timestampIncrement = params.PopcateumSecondsPerSlot
+	}
 	for _, block := range blocks {
 		if block.BlockOverrides == nil {
 			block.BlockOverrides = new(override.BlockOverrides)

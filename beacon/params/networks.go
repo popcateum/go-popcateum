@@ -20,6 +20,7 @@ import (
 	_ "embed"
 
 	"github.com/popcateum/go-popcateum/common"
+	"github.com/popcateum/go-popcateum/params"
 )
 
 //go:embed checkpoint_mainnet.hex
@@ -35,7 +36,8 @@ var (
 	// An operator can pin a recent finalized checkpoint through --beacon.checkpoint.
 	PopcateumLightConfig = (&ChainConfig{
 		GenesisValidatorsRoot: common.HexToHash("0x4ac30c0a8a8e768aa9c1d22ce6cc750dccc5dd7e36d6914c98a72e2b6a93c6d8"),
-		GenesisTime:           1795942338, SecondsPerSlot: 6,
+		GenesisTime:           1795942338,
+		SecondsPerSlot:        params.PopcateumSecondsPerSlot,
 	}).
 		AddFork("GENESIS", 0, common.FromHex("0x909ca700")).
 		AddFork("ALTAIR", 1, common.FromHex("0x909ca701")).
