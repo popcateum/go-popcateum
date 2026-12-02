@@ -75,7 +75,7 @@ at block: 0 ({{niltime}})
  modules: {{apis}}
 
 To exit, press ctrl-d or type exit
-> {{.InputLine "exit"}}
+` + startupBanner + `> {{.InputLine "exit"}}
 `)
 	geth.ExpectExit()
 }

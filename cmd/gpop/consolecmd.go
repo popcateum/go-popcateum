@@ -103,6 +103,7 @@ func localConsole(ctx *cli.Context) error {
 
 	// Print the welcome screen and enter interactive mode.
 	console.Welcome()
+	fmt.Fprint(ctx.App.Writer, startupBanner)
 	console.Interactive()
 	return nil
 }
