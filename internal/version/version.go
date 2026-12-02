@@ -44,6 +44,9 @@ var WithMeta = func() string {
 }()
 
 func WithCommit(gitCommit, gitDate string) string {
+	if version.Meta == "" {
+		return Semantic
+	}
 	vsn := WithMeta
 	if len(gitCommit) >= 8 {
 		vsn += "-" + gitCommit[:8]
@@ -59,7 +62,7 @@ func WithCommit(gitCommit, gitDate string) string {
 // releases.
 func Archive(gitCommit string) string {
 	vsn := Semantic
-	if version.Meta != "stable" {
+	if version.Meta != "" && version.Meta != "stable" {
 		vsn += "-" + version.Meta
 	}
 	if len(gitCommit) >= 8 {

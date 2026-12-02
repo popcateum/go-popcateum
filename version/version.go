@@ -17,8 +17,8 @@
 package version
 
 const (
-	Major = 1             // Major version component of the current release
-	Minor = 17            // Minor version component of the current release
-	Patch = 10            // Patch version component of the current release
-	Meta  = "popcateum.1" // Version metadata to append to the version string
+	Major = 1  // Major version component of the current release
+	Minor = 17 // Minor version component of the current release
+	Patch = 10 // Patch version component of the current release
+	Meta  = "" // Release versions use major.minor.patch
 )
