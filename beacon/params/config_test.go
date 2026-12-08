@@ -3,6 +3,8 @@ package params
 import (
 	"bytes"
 	"testing"
+
+	"github.com/popcateum/go-popcateum/common"
 )
 
 func TestChainConfig_LoadForks(t *testing.T) {
@@ -45,6 +47,22 @@ func TestPopcateumLightSchedule(t *testing.T) {
 		slot := uint64((1500 + 10*i) * 32)
 		if cfg.ForkNameAtSlot(slot) == cfg.ForkNameAtSlot(slot-1) || cfg.ForkNameAtSlot(slot) != want {
 			t.Fatalf("wrong fork at slot %d", slot)
+		}
+	}
+	for _, tt := range []struct {
+		epoch                      uint64
+		fork, version, signingRoot string
+	}{
+		{4499, "FULU", "0x909ca706", "0x4d7b76e403b566e1ba15610a826305722c1b4cb3a803740aea125532056ded16"},
+		{4500, "POPPING", "0x909ca709", "0xbd33f50916bf2ddf1e4a4f9a17362a1fe07d904c89ffd1b93c99a13437c04c76"},
+	} {
+		fork := cfg.ForkAtEpoch(tt.epoch)
+		if fork.Name != tt.fork || !bytes.Equal(fork.Version, common.FromHex(tt.version)) || cfg.ForkNameAtSlot(tt.epoch*EpochLength) != "fulu" {
+			t.Fatalf("incorrect fork or beacon schema at epoch %d: %s %x", tt.epoch, fork.Name, fork.Version)
+		}
+		root, err := cfg.Forks.SigningRoot(tt.epoch, common.Hash{})
+		if err != nil || root != common.HexToHash(tt.signingRoot) {
+			t.Fatalf("sync committee signing root at epoch %d: %s, %v", tt.epoch, root, err)
 		}
 	}
 }

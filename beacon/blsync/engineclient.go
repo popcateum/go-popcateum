@@ -18,7 +18,6 @@ package blsync
 
 import (
 	"context"
-	"strings"
 	"sync"
 	"time"
 
@@ -73,8 +72,7 @@ func (ec *engineClient) updateLoop(headCh <-chan types.ChainHeadEvent) {
 				continue
 			}
 
-			fork := ec.config.ForkAtEpoch(event.BeaconHead.Epoch())
-			forkName := strings.ToLower(fork.Name)
+			forkName := ec.config.ForkNameAtSlot(event.BeaconHead.Slot)
 
 			log.Debug("Calling NewPayload", "number", event.Block.NumberU64(), "hash", event.Block.Hash())
 			if status, err := ec.callNewPayload(forkName, event); err == nil {

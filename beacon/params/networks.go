@@ -45,7 +45,8 @@ var (
 		AddFork("CAPELLA", 1500, common.FromHex("0x909ca703")).
 		AddFork("DENEB", 1510, common.FromHex("0x909ca704")).
 		AddFork("ELECTRA", 1520, common.FromHex("0x909ca705")).
-		AddFork("FULU", 1530, common.FromHex("0x909ca706"))
+		AddFork("FULU", 1530, common.FromHex("0x909ca706")).
+		AddFork("POPPING", 4500, common.FromHex("0x909ca709"))
 
 	MainnetLightConfig = (&ChainConfig{
 		GenesisValidatorsRoot: common.HexToHash("0x4b363db94e286120d76eb905340fdd4e54bfe9f06bf33ff6cf5ad27f511bfe95"),

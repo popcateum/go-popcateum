@@ -513,10 +513,15 @@ func (s *CommitteeChain) verifySignedHeader(head types.SignedHeader) (bool, time
 	if committee == nil {
 		return false, age, nil
 	}
-	if signingRoot, err := s.config.Forks.SigningRoot(head.Header.Epoch(), head.Header.Hash()); err == nil {
+	if signingRoot, err := s.config.Forks.SigningRoot(syncCommitteeSigningEpoch(head.SignatureSlot), head.Header.Hash()); err == nil {
 		return s.sigVerifier.verifySignature(committee, signingRoot, &head.Signature), age, nil
 	}
 	return false, age, nil
+}
+
+// The sync committee signs in the domain of the slot preceding the signature, including after missed slots.
+func syncCommitteeSigningEpoch(signatureSlot uint64) uint64 {
+	return (max(signatureSlot, 1) - 1) / params.EpochLength
 }
 
 // verifyUpdate checks whether the header signature is correct and the update

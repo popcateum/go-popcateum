@@ -38,7 +38,7 @@ import (
 // across signing different data structures.
 const syncCommitteeDomain = 7
 
-var knownForks = []string{"GENESIS", "ALTAIR", "BELLATRIX", "CAPELLA", "DENEB", "ELECTRA", "FULU", "GLOAS"}
+var knownForks = []string{"GENESIS", "ALTAIR", "BELLATRIX", "CAPELLA", "DENEB", "ELECTRA", "FULU", "POPPING", "GLOAS"}
 
 // ClientConfig contains beacon light client configuration.
 type ClientConfig struct {
@@ -69,10 +69,13 @@ func (c *ChainConfig) ForkAtEpoch(epoch uint64) Fork {
 	return Fork{}
 }
 
-// ForkNameAtSlot returns the name of the latest active fork at the given slot, in
-// lower case (as the beacon API names versions).
+// ForkNameAtSlot returns the beacon API schema at the given slot.
 func (c *ChainConfig) ForkNameAtSlot(slot uint64) string {
-	return strings.ToLower(c.ForkAtEpoch(slot / EpochLength).Name)
+	fork := c.ForkAtEpoch(slot / EpochLength)
+	if fork.Name == "POPPING" {
+		return "fulu" // Popping changes the signature domain and retains Fulu's SSZ and Engine API.
+	}
+	return strings.ToLower(fork.Name)
 }
 
 // AddFork adds a new item to the list of forks.

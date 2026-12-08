@@ -290,6 +290,40 @@ func TestCommitteeChainFork(t *testing.T) {
 	c.verifyRange(tcBase, 0, 10)
 }
 
+func TestPoppingSignatureAfterMissedSlots(t *testing.T) {
+	const boundary = 4500 * params.EpochLength
+	cfg := params.PopcateumLightConfig
+	c := newCommitteeChainTest(t, *cfg, 300, false)
+	period := types.SyncPeriod(boundary)
+	committee := GenerateTestCommittee()
+	if err := c.chain.addFixedCommitteeRoot(period, committee.Root()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.chain.addCommittee(period, committee); err != nil {
+		t.Fatal(err)
+	}
+	header := types.Header{Slot: boundary - 2}
+	for _, tc := range []struct {
+		signatureSlot, epoch uint64
+		valid                bool
+	}{{boundary, 4499, true}, {boundary, 4500, false}, {boundary + 1, 4500, true}, {boundary + 1, 4499, false}} {
+		head := types.SignedHeader{Header: header, SignatureSlot: tc.signatureSlot}
+		head.Signature.Signers = makeBitmask(400)
+		root, err := cfg.Forks.SigningRoot(tc.epoch, header.Hash())
+		if err != nil {
+			t.Fatal(err)
+		}
+		key, err := (dummyVerifier{}).deserializeSyncCommittee(committee)
+		if err != nil {
+			t.Fatal(err)
+		}
+		head.Signature.Signature = makeDummySignature(key.(dummySyncCommittee), root, head.Signature.Signers)
+		if ok, _, err := c.chain.VerifySignedHeader(head); ok != tc.valid || err != nil {
+			t.Fatalf("signature at slot %d: %v, %v", tc.signatureSlot, ok, err)
+		}
+	}
+}
+
 type committeeChainTest struct {
 	t               *testing.T
 	db              *memorydb.Database

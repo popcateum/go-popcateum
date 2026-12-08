@@ -9,7 +9,7 @@ Official Golang implementation of the Popcateum protocol.
 [![API Reference](https://pkg.go.dev/badge/github.com/popcateum/go-popcateum.svg)](https://pkg.go.dev/github.com/popcateum/go-popcateum)
 [![Go Report Card](https://goreportcard.com/badge/github.com/popcateum/go-popcateum)](https://goreportcard.com/report/github.com/popcateum/go-popcateum)
 
-This execution client follows Popcateum mainnet through Osaka and uses Geth v1.17.10. Existing Popcateum blocks, accounts and contract addresses retain their history. Operators running Maine Coon should keep their mining nodes online through the Merge and switch after an execution payload at or above block 9,000,000 has finalized. Both the execution and consensus clients must support the new schedule before epoch 1500.
+This execution client follows Popcateum mainnet through Osaka and uses Geth v1.17.10. Its embedded beacon light client supports the Popping consensus fork at epoch 4,500. Existing Popcateum blocks, accounts and contract addresses retain their history.
 
 ## Building the source
 
@@ -52,6 +52,8 @@ Point the new binary at the existing chain data and keep the node’s original s
 Pass the same JWT file to `poprysm beacon`. Keep a consistent pre-upgrade backup of the chain database, including the ancient store. The newer client may migrate the database when opening it. Execution peers running Maine Coon offer eth/66–68 and this version offers eth/69–72. Upgrade a second synced execution peer to provide an initial sync source. Popdisco remains the default discovery service. Operators using the optional embedded beacon light client can supply a trusted Popcateum checkpoint with `--beacon.checkpoint`.
 
 ### Mainnet fork schedule
+
+The Popping beacon fork activates at epoch 4,500 (slot 144,000, December 9, 2026 at 08:52:18 UTC). The embedded light client switches its sync committee signature domain to fork version `0x909ca709` and continues to use the Fulu beacon and Osaka execution formats. Run Poprysm v7.3.3 or later on the consensus layer.
 
 | Consensus epoch | Execution fork | First eligible payload timestamp (Unix seconds) |
 | ---: | --- | ---: |
