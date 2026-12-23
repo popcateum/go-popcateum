@@ -40,6 +40,11 @@ BLOB_SCHEDULE: []
 
 func TestPopcateumLightSchedule(t *testing.T) {
 	cfg := PopcateumLightConfig
+	for _, f := range cfg.Forks {
+		if bytes.Equal(f.Version, common.FromHex("0x909ca707")) || bytes.Equal(f.Version, common.FromHex("0x909ca708")) {
+			t.Fatalf("%s reuses retired Popcateum fork version %x", f.Name, f.Version)
+		}
+	}
 	if cfg.SecondsPerSlot != 6 || cfg.GenesisTime != 1795942338 {
 		t.Fatal("incorrect Popcateum light client clock")
 	}
@@ -63,6 +68,40 @@ func TestPopcateumLightSchedule(t *testing.T) {
 		root, err := cfg.Forks.SigningRoot(tt.epoch, common.Hash{})
 		if err != nil || root != common.HexToHash(tt.signingRoot) {
 			t.Fatalf("sync committee signing root at epoch %d: %s, %v", tt.epoch, root, err)
+		}
+	}
+}
+
+func TestPopsicleSchedule(t *testing.T) {
+	embedded := PopcateumLightConfig
+	cfg := &ChainConfig{GenesisValidatorsRoot: PopcateumLightConfig.GenesisValidatorsRoot}
+	if err := cfg.LoadForks([]byte(`
+GENESIS_FORK_VERSION: 0x909ca700
+POPPING_FORK_EPOCH: 4500
+POPPING_FORK_VERSION: 0x909ca709
+POPSICLE_FORK_EPOCH: 11000
+POPSICLE_FORK_VERSION: 0x909ca70a
+GLOAS_FORK_EPOCH: 11010
+GLOAS_FORK_VERSION: 0x909ca70b
+`)); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		epoch        uint64
+		name, schema string
+	}{
+		{10999, "POPPING", "fulu"}, {11000, "POPSICLE", "fulu"}, {11009, "POPSICLE", "fulu"}, {11010, "GLOAS", "gloas"}, {11011, "GLOAS", "gloas"},
+	} {
+		if cfg.ForkAtEpoch(tt.epoch).Name != tt.name || cfg.ForkNameAtSlot(tt.epoch*EpochLength) != tt.schema {
+			t.Fatalf("wrong fork at %d", tt.epoch)
+		}
+		if embedded.ForkAtEpoch(tt.epoch).Name != tt.name || embedded.ForkNameAtSlot(tt.epoch*EpochLength) != tt.schema {
+			t.Fatalf("wrong embedded fork at %d", tt.epoch)
+		}
+		got, err := embedded.Forks.SigningRoot(tt.epoch, common.Hash{})
+		want, yamlErr := cfg.Forks.SigningRoot(tt.epoch, common.Hash{})
+		if err != nil || yamlErr != nil || got != want {
+			t.Fatalf("signing root mismatch at %d: embedded %x (%v), YAML %x (%v)", tt.epoch, got, err, want, yamlErr)
 		}
 	}
 }

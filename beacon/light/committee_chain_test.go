@@ -291,8 +291,20 @@ func TestCommitteeChainFork(t *testing.T) {
 }
 
 func TestPoppingSignatureAfterMissedSlots(t *testing.T) {
-	const boundary = 4500 * params.EpochLength
-	cfg := params.PopcateumLightConfig
+	checkMissedSlots(t, params.PopcateumLightConfig, 4500)
+}
+
+func TestPopsicleSignatureAfterMissedSlots(t *testing.T) {
+	checkMissedSlots(t, params.PopcateumLightConfig, 11000)
+}
+
+func TestPopcateumGloasSignatureAfterMissedSlots(t *testing.T) {
+	checkMissedSlots(t, params.PopcateumLightConfig, 11010)
+}
+
+func checkMissedSlots(t *testing.T, cfg *params.ChainConfig, epoch uint64) {
+	t.Helper()
+	boundary := epoch * params.EpochLength
 	c := newCommitteeChainTest(t, *cfg, 300, false)
 	period := types.SyncPeriod(boundary)
 	committee := GenerateTestCommittee()
@@ -306,7 +318,7 @@ func TestPoppingSignatureAfterMissedSlots(t *testing.T) {
 	for _, tc := range []struct {
 		signatureSlot, epoch uint64
 		valid                bool
-	}{{boundary, 4499, true}, {boundary, 4500, false}, {boundary + 1, 4500, true}, {boundary + 1, 4499, false}} {
+	}{{boundary, epoch - 1, true}, {boundary, epoch, false}, {boundary + 1, epoch, true}, {boundary + 1, epoch - 1, false}} {
 		head := types.SignedHeader{Header: header, SignatureSlot: tc.signatureSlot}
 		head.Signature.Signers = makeBitmask(400)
 		root, err := cfg.Forks.SigningRoot(tc.epoch, header.Hash())

@@ -268,6 +268,10 @@ func gatherForks(config *params.ChainConfig, genesis uint64) ([]uint64, []uint64
 			}
 		}
 	}
+	// The Popcateum predeployment is scheduled by beacon epoch, not a *Time field.
+	if at := config.PopcateumBuilderTime(); at != nil {
+		forksByTime = append(forksByTime, *at)
+	}
 	slices.Sort(forksByBlock)
 	slices.Sort(forksByTime)
 

@@ -19,6 +19,8 @@
   "cancunTime": 1796232258,
   "pragueTime": 1796234178,
   "osakaTime": 1796236098,
+  "builderContractsEpoch": 11000,
+  "amsterdamTime": 1798056258,
   "depositContractAddress": "0x909ca70000000000000000000000000000000001",
   "blobSchedule": {
     "cancun": {

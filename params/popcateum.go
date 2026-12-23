@@ -1,6 +1,8 @@
 package params
 
 import (
+	"errors"
+	"math"
 	"math/big"
 
 	"github.com/popcateum/go-popcateum/common"
@@ -13,12 +15,42 @@ var (
 )
 
 const (
-	PopcateumSecondsPerSlot        = 6
-	PopstarPoWDifficulty           = 941264
-	PopcateumFirstPoSHeight        = 9000000
-	PopcateumPrePopstarTD   uint64 = 7288670200714051
-	PopcateumPopstarHeight         = 8905000
+	PopcateumSecondsPerSlot           = 6
+	PopcateumBeaconGenesisTime        = 1795942338
+	PopcateumSecondsPerEpoch          = 32 * PopcateumSecondsPerSlot
+	PopstarPoWDifficulty              = 941264
+	PopcateumFirstPoSHeight           = 9000000
+	PopcateumPrePopstarTD      uint64 = 7288670200714051
+	PopcateumPopstarHeight            = 8905000
 )
+
+// PopcateumBuilderTime converts the configured beacon epoch to an execution fork timestamp.
+func (c *ChainConfig) PopcateumBuilderTime() *uint64 {
+	if c.BuilderContractsEpoch == nil || !c.IsPopcateumMainnet() ||
+		*c.BuilderContractsEpoch > (math.MaxUint64-PopcateumBeaconGenesisTime)/PopcateumSecondsPerEpoch {
+		return nil
+	}
+	at := PopcateumBeaconGenesisTime + *c.BuilderContractsEpoch*PopcateumSecondsPerEpoch
+	return &at
+}
+
+func (c *ChainConfig) checkPopcateumBuilderSchedule() error {
+	if c.BuilderContractsEpoch == nil {
+		if c.AmsterdamTime != nil && c.HasPopcateumMainnetTransition() {
+			return errors.New("Popcateum Amsterdam requires a builderContractsEpoch before activation")
+		}
+		return nil
+	}
+	at := c.PopcateumBuilderTime()
+	if at == nil || c.OsakaTime == nil || *at <= *c.OsakaTime {
+		return errors.New("builderContractsEpoch must be a valid Popcateum epoch after Osaka")
+	}
+	if c.AmsterdamTime != nil && (*c.AmsterdamTime <= *at ||
+		(*c.AmsterdamTime-PopcateumBeaconGenesisTime)%PopcateumSecondsPerEpoch != 0) {
+		return errors.New("Popcateum Amsterdam must start on an epoch boundary after builderContractsEpoch")
+	}
+	return nil
+}
 
 func (c *ChainConfig) IsPopSong(n *big.Int) bool { return isBlockForked(c.PopSongBlock, n) }
 func (c *ChainConfig) IsPopcorn(n *big.Int) bool { return isBlockForked(c.PopcornBlock, n) }

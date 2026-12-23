@@ -9,7 +9,7 @@ Official Golang implementation of the Popcateum protocol.
 [![API Reference](https://pkg.go.dev/badge/github.com/popcateum/go-popcateum.svg)](https://pkg.go.dev/github.com/popcateum/go-popcateum)
 [![Go Report Card](https://goreportcard.com/badge/github.com/popcateum/go-popcateum)](https://goreportcard.com/report/github.com/popcateum/go-popcateum)
 
-This execution client follows Popcateum mainnet through Osaka and uses Geth v1.17.10. Its embedded beacon light client supports the Popping consensus fork at epoch 4,500. Existing Popcateum blocks, accounts and contract addresses retain their history.
+This execution client includes the Popcateum mainnet schedule through Glamsterdam. Existing Popcateum blocks, accounts and contract addresses retain their history.
 
 ## Building the source
 
@@ -53,7 +53,9 @@ Pass the same JWT file to `poprysm beacon`. Keep a consistent pre-upgrade backup
 
 ### Mainnet fork schedule
 
-The Popping beacon fork activates at epoch 4,500 (slot 144,000, December 9, 2026 at 08:52:18 UTC). The embedded light client switches its sync committee signature domain to fork version `0x909ca709` and continues to use the Fulu beacon and Osaka execution formats. Run Poprysm v7.3.3 or later on the consensus layer.
+The Popping beacon fork activated at epoch 4,500 (slot 144,000, December 9, 2026 at 08:52:18 UTC) with fork version `0x909ca709`. It retained the Fulu beacon and Osaka execution formats.
+
+Upgrade execution, beacon and validator nodes, external signers and explicit fork schedules before epoch 11,000. The embedded light client switches to Popsicle (`0x909ca70a`, Fulu format) at slot 352,000 and Gloas (`0x909ca70b`) at slot 352,320. Gloas and Amsterdam activate together.
 
 | Consensus epoch | Execution fork | First eligible payload timestamp (Unix seconds) |
 | ---: | --- | ---: |
@@ -61,8 +63,20 @@ The Popping beacon fork activates at epoch 4,500 (slot 144,000, December 9, 2026
 | 1510 | Cancun | 1796232258 |
 | 1520 | Prague | 1796234178 |
 | 1530 | Osaka | 1796236098 |
+| 11000 | Builder contracts at Popsicle | 1798054338 |
+| 11010 | Amsterdam at Gloas | 1798056258 |
 
 The chain initializes the EIP-4788 contract at Cancun and the EIP-2935, EIP-7002 and EIP-7251 contracts at Prague. Nodes apply the installation before processing transactions in the first qualifying execution block, including after missed slots. Popstar's original validator deposit and batch deposit contracts continue at `0x909ca70000000000000000000000000000000001` and `0x909ca70000000000000000000000000000000002`. The execution timestamps and blob limits are recorded in the [chain specification](params/chainspecs/popcateum.json).
+
+### Popcateum system contracts before Glamsterdam
+
+The [chain specification](params/chainspecs/popcateum.json) sets `builderContractsEpoch` to 11000 (December 23, 2026 at 19:32:18 UTC) and `amsterdamTime` to 1798056258 (20:04:18 UTC). Epoch `E` starts at Unix time `1795942338 + E * 192`. The first payload with `parent.time < start <= payload.time` installs the contracts before transactions. No deployment transaction or builder service is needed.
+
+Gpop writes the embedded [runtime code](params/protocol_params.go) and constructor state directly, following Popstar's approach. This is a Popcateum-specific adaptation of [EIP-8282](https://eips.ethereum.org/EIPS/eip-8282#deployment), which describes deployment via CREATE2. The deterministic factory and builder deposit contract start with empty storage. Builder exits remain inhibited until the first Amsterdam system call. Matching deployments retain their state. Conflicting code or an occupied account without matching code invalidates the transition.
+
+The two transitions are 10 epochs (32 minutes) apart. Distribute the same chain spec to all execution nodes before installation, since the epoch changes the fork ID. Check all three accounts for conflicts beforehand and verify the deployed code in finalized state during the interval. If a gap spans both boundaries, Gpop installs the contracts at pre-execution index zero before the first Amsterdam queue calls.
+
+Run `go test ./params ./core/forkid ./core -run 'TestPopcateum|TestPopstar'` for the schedule, fork ID, predeployment and queue tests.
 
 ## Contribution
 

@@ -372,7 +372,11 @@ func GenerateChain(config *params.ChainConfig, parent *types.Block, engine conse
 			}
 		}
 
-		applyPopcateumForks(config, statedb, b.header.Number, parent.Time(), b.header.Time)
+		changes, err := applyPopcateumForks(config, statedb, b.header.Number, parent.Time(), b.header.Time)
+		if err != nil {
+			panic(err)
+		}
+		b.bal.Merge(changes)
 		// Mutate the state and block according to any hard-fork specs
 		if daoBlock := config.DAOForkBlock; daoBlock != nil {
 			limit := new(big.Int).Add(daoBlock, params.DAOForkExtraRange)

@@ -293,9 +293,10 @@ var NetworkNames = map[string]string{
 // that any network, identified by its genesis block, can have its own
 // set of configuration options.
 type ChainConfig struct {
-	PopSongBlock *big.Int `json:"popsongBlock,omitempty"`
-	PopcornBlock *big.Int `json:"popcornBlock,omitempty"`
-	PopstarBlock *big.Int `json:"popstarBlock,omitempty"`
+	PopSongBlock          *big.Int `json:"popsongBlock,omitempty"`
+	PopcornBlock          *big.Int `json:"popcornBlock,omitempty"`
+	PopstarBlock          *big.Int `json:"popstarBlock,omitempty"`
+	BuilderContractsEpoch *uint64  `json:"builderContractsEpoch,omitempty"` // Popcateum only, nil leaves predeployment unscheduled.
 	// Only old databases carry this field. It detects a previously activated
 	// SeaPop chain when migrating. Popcateum mainnet never schedules it.
 	LegacySeaPopBlock *big.Int `json:"seapopBlock,omitempty"`
@@ -454,6 +455,9 @@ func (c *ChainConfig) String() string {
 	if c.OsakaTime != nil {
 		result += fmt.Sprintf(", OsakaTime: %v", *c.OsakaTime)
 	}
+	if c.BuilderContractsEpoch != nil {
+		result += fmt.Sprintf(", BuilderContractsEpoch: %v", *c.BuilderContractsEpoch)
+	}
 	if c.BPO1Time != nil {
 		result += fmt.Sprintf(", BPO1Time: %v", *c.BPO1Time)
 	}
@@ -551,6 +555,9 @@ func (c *ChainConfig) Description() string {
 	}
 	if c.OsakaTime != nil {
 		banner += fmt.Sprintf(" - Osaka:                       @%-10v\n", *c.OsakaTime)
+	}
+	if at := c.PopcateumBuilderTime(); at != nil {
+		banner += fmt.Sprintf(" - Popcateum builder contracts: @%-10v (epoch %d)\n", *at, *c.BuilderContractsEpoch)
 	}
 	if c.BPO1Time != nil {
 		banner += fmt.Sprintf(" - BPO1:                        @%-10v blob: (%s)\n", *c.BPO1Time, c.BlobScheduleConfig.BPO1)
@@ -811,6 +818,9 @@ func (c *ChainConfig) CheckCompatible(newcfg *ChainConfig, height uint64, time u
 // CheckConfigForkOrder checks that we don't "skip" any forks, geth isn't pluggable enough
 // to guarantee that forks can be implemented in a different order than on official networks
 func (c *ChainConfig) CheckConfigForkOrder() error {
+	if err := c.checkPopcateumBuilderSchedule(); err != nil {
+		return err
+	}
 	type fork struct {
 		name      string
 		block     *big.Int // forks up to - and including the merge - were defined with block numbers
@@ -1022,6 +1032,9 @@ func (c *ChainConfig) checkCompatible(newcfg *ChainConfig, headNumber *big.Int, 
 	}
 	if isForkTimestampIncompatible(c.BPO5Time, newcfg.BPO5Time, headTimestamp) {
 		return newTimestampCompatError("BPO5 fork timestamp", c.BPO5Time, newcfg.BPO5Time)
+	}
+	if old, next := c.PopcateumBuilderTime(), newcfg.PopcateumBuilderTime(); isForkTimestampIncompatible(old, next, headTimestamp) {
+		return newTimestampCompatError("Popcateum builder contracts timestamp", old, next)
 	}
 	if isForkTimestampIncompatible(c.AmsterdamTime, newcfg.AmsterdamTime, headTimestamp) {
 		return newTimestampCompatError("Amsterdam fork timestamp", c.AmsterdamTime, newcfg.AmsterdamTime)

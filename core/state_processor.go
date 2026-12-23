@@ -115,7 +115,11 @@ func (p *StateProcessor) Process(ctx context.Context, block *types.Block, stated
 		evm.SetPrecompileCache(precompileCache)
 	}
 	// Run the pre-execution system calls
-	blockAccessList.Merge(PreExecution(ctx, block.BeaconRoot(), parent, config, evm, block.Number(), block.Time()))
+	preChanges, err := PreExecution(ctx, block.BeaconRoot(), parent, config, evm, block.Number(), block.Time())
+	if err != nil {
+		return nil, err
+	}
+	blockAccessList.Merge(preChanges)
 
 	// Iterate over and process the individual transactions
 	for i, tx := range block.Transactions() {
@@ -165,7 +169,7 @@ func (p *StateProcessor) Process(ctx context.Context, block *types.Block, stated
 }
 
 // PreExecution processes pre-execution state changes and system calls.
-func PreExecution(ctx context.Context, beaconRoot *common.Hash, parent *types.Header, config *params.ChainConfig, evm *vm.EVM, number *big.Int, time uint64) *bal.ConstructionBlockAccessList {
+func PreExecution(ctx context.Context, beaconRoot *common.Hash, parent *types.Header, config *params.ChainConfig, evm *vm.EVM, number *big.Int, time uint64) (*bal.ConstructionBlockAccessList, error) {
 	_, _, spanEnd := telemetry.StartSpan(ctx, "core.preExecution")
 	defer spanEnd(nil)
 
@@ -174,7 +178,13 @@ func PreExecution(ctx context.Context, beaconRoot *common.Hash, parent *types.He
 		blockAccessList = bal.NewConstructionBlockAccessList()
 	}
 	if config.PopstarBlock != nil {
-		applyPopcateumForks(config, evm.StateDB, number, parent.Time, time)
+		changes, err := applyPopcateumForks(config, evm.StateDB, number, parent.Time, time)
+		if err != nil {
+			return nil, err
+		}
+		if blockAccessList != nil {
+			blockAccessList.Merge(changes)
+		}
 	}
 	// EIP-4788
 	if beaconRoot != nil {
@@ -184,7 +194,7 @@ func PreExecution(ctx context.Context, beaconRoot *common.Hash, parent *types.He
 	if config.IsPrague(number, time) || config.IsUBT(number, time) {
 		ProcessParentBlockHash(parent.Hash(), evm, blockAccessList)
 	}
-	return blockAccessList
+	return blockAccessList, nil
 }
 
 // PostExecution processes the withdrawals and then the post-execution system

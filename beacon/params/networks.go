@@ -36,7 +36,7 @@ var (
 	// An operator can pin a recent finalized checkpoint through --beacon.checkpoint.
 	PopcateumLightConfig = (&ChainConfig{
 		GenesisValidatorsRoot: common.HexToHash("0x4ac30c0a8a8e768aa9c1d22ce6cc750dccc5dd7e36d6914c98a72e2b6a93c6d8"),
-		GenesisTime:           1795942338,
+		GenesisTime:           params.PopcateumBeaconGenesisTime,
 		SecondsPerSlot:        params.PopcateumSecondsPerSlot,
 	}).
 		AddFork("GENESIS", 0, common.FromHex("0x909ca700")).
@@ -46,7 +46,11 @@ var (
 		AddFork("DENEB", 1510, common.FromHex("0x909ca704")).
 		AddFork("ELECTRA", 1520, common.FromHex("0x909ca705")).
 		AddFork("FULU", 1530, common.FromHex("0x909ca706")).
-		AddFork("POPPING", 4500, common.FromHex("0x909ca709"))
+		// 0x909ca707 and 0x909ca708 were reserved for Gloas and Heze when Popping activated.
+		// Leave both unused to preserve Popping's 0x909ca709 signing domain and number later forks in activation order.
+		AddFork("POPPING", 4500, common.FromHex("0x909ca709")).
+		AddFork("POPSICLE", 11000, common.FromHex("0x909ca70a")).
+		AddFork("GLOAS", 11010, common.FromHex("0x909ca70b"))
 
 	MainnetLightConfig = (&ChainConfig{
 		GenesisValidatorsRoot: common.HexToHash("0x4b363db94e286120d76eb905340fdd4e54bfe9f06bf33ff6cf5ad27f511bfe95"),

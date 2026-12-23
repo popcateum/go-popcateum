@@ -443,3 +443,16 @@ func TestTimeBasedForkInGenesis(t *testing.T) {
 		}
 	}
 }
+
+func TestPopcateumBuilderForkID(t *testing.T) {
+	cfg := *params.PopcateumChainConfig
+	genesis := core.DefaultPopcateumGenesisBlock().ToBlock()
+	const amsterdam = 1798056258
+	at := *cfg.PopcateumBuilderTime()
+	before := NewID(&cfg, genesis, 9000001, at-6)
+	after := NewID(&cfg, genesis, 9000002, at)
+	active := NewID(&cfg, genesis, 9000003, amsterdam)
+	if before.Next != at || after.Next != amsterdam || before.Hash == after.Hash || active.Hash == after.Hash || active.Next != 0 {
+		t.Fatalf("wrong predeployment fork ID transition: %v -> %v", before, after)
+	}
+}

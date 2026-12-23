@@ -352,7 +352,12 @@ func (miner *Miner) prepareWork(ctx context.Context, genParams *generateParams, 
 		return nil, err
 	}
 	// Run pre-execution system calls
-	env.bal.Merge(core.PreExecution(ctx, header.ParentBeaconRoot, parent, miner.chainConfig, env.evm, header.Number, header.Time))
+	preChanges, err := core.PreExecution(ctx, header.ParentBeaconRoot, parent, miner.chainConfig, env.evm, header.Number, header.Time)
+	if err != nil {
+		env.discard()
+		return nil, err
+	}
+	env.bal.Merge(preChanges)
 	return env, nil
 }
 
